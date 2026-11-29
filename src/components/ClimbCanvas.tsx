@@ -140,6 +140,22 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
 
     const keys = { gas: false, brake: false, nitro: false };
 
+    let viewW = 1280;
+    let viewH = 720;
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = Math.max(1, parent.clientWidth);
+      viewH = Math.max(1, parent.clientHeight);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
+
     let carX = 90;
     let carY = 330;
     let carVx = 0;
@@ -311,8 +327,8 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
       nextFuelX = 2150;
       populateChunkAhead(3200, cur.stage);
 
-      camX = carX - 240;
-      camY = carY - 220;
+      camX = carX - viewW * 0.34;
+      camY = carY - viewH * 0.56;
     };
 
     resetRun();
@@ -371,22 +387,6 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-
-    let viewW = 1280;
-    let viewH = 720;
-    const resize = () => {
-      const parent = canvas.parentElement;
-      if (!parent) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      viewW = Math.max(1, parent.clientWidth);
-      viewH = Math.max(1, parent.clientHeight);
-      canvas.width = Math.floor(viewW * dpr);
-      canvas.height = Math.floor(viewH * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    if (canvas.parentElement) ro.observe(canvas.parentElement);
 
     const drawVehicle = (
       vx: number,
@@ -985,10 +985,10 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
 
           if (penR > 0 || penF > 0) {
             const maxPen = Math.max(penR, penF);
-            carY -= maxPen * 0.72;
+            carY -= maxPen * 0.78;
             if (carVy > 0) {
               if (carVy > 260) shake = Math.max(shake, Math.min(0.6, carVy / 700));
-              carVy *= Math.max(0, 0.25 - up.suspension * 0.03);
+              carVy *= Math.max(0, 0.22 - up.suspension * 0.03);
             }
 
             const desiredAngle = Math.atan2(grF - grR, cur.vehicle.wheelBase * cosA || 1);
@@ -1009,25 +1009,36 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
             const tx = 1 / tLen;
             const ty = slope / tLen;
 
-            if (fuel > 0) {
+            if (wantBrake) {
+              // Full brake lock: stop the vehicle completely without reversing
+              carVx *= Math.pow(0.0002, subDt);
+              if (Math.abs(carVx) < 50) {
+                carVx = 0;
+              }
+              carVy = Math.min(carVy, 0);
+            } else if (fuel > 0 && (wantGas || wantNitro)) {
               if (wantGas) {
                 const accel = 580 * torque * grip;
                 carVx += tx * accel * subDt;
                 carVy += ty * accel * subDt;
                 if (!touchF && touchR) carAngVel -= 1.4 * subDt;
               }
-              if (wantBrake) {
-                carVx -= tx * 520 * grip * subDt;
-                carVy -= ty * 520 * grip * subDt;
-              }
               if (wantNitro) {
                 const boostAccel = 960 * nitroPower;
                 carVx += cosA * boostAccel * subDt;
                 carVy += sinA * boostAccel * subDt;
               }
+              carVx *= 1 - 0.55 * subDt;
+            } else {
+              // No gas/nitro pressed: park smoothly and never move on its own
+              carVx *= Math.pow(0.025, subDt);
+              if (Math.abs(carVx) < 35) {
+                carVx = 0;
+              }
+              if (touchR && touchF && carVy > 0) {
+                carVy = 0;
+              }
             }
-
-            carVx *= 1 - 0.55 * subDt;
           } else {
             if (wantGas) carAngVel -= cur.vehicle.airSpinRate * 4.4 * subDt;
             if (wantBrake) carAngVel += cur.vehicle.airSpinRate * 4.4 * subDt;
@@ -1039,7 +1050,7 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
           }
 
           const speedCap = wantNitro ? maxSpd * 1.42 : maxSpd * 1.15;
-          carVx = Math.max(-240, Math.min(speedCap, carVx));
+          carVx = Math.max(0, Math.min(speedCap, carVx));
           carX = Math.max(40, carX + carVx * subDt);
           carY += carVy * subDt;
           carAngle += carAngVel * subDt;
@@ -1055,7 +1066,8 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
 
         wheelRot += (carVx / Math.max(12, cur.vehicle.wheelRadius)) * dt;
 
-        const fuelDrain = (wantGas ? 4.4 : 2.1) * (100 / fuelCap);
+        const isDriving = wantGas || wantNitro || Math.abs(carVx) > 25;
+        const fuelDrain = (wantGas ? 4.4 : isDriving ? 1.8 : 0.35) * (100 / fuelCap);
         fuel = Math.max(0, fuel - fuelDrain * dt);
 
         if (wantNitro) {
@@ -1256,11 +1268,14 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
           if (popupTimer <= 0) activePopup = null;
         }
 
-        const lookAhead = Math.max(0, carVx * 0.32);
-        const targetCamX = carX - viewW * 0.28 + lookAhead;
+        const lookAhead = Math.min(viewW * 0.13, Math.max(0, carVx * 0.13));
+        const anchorX = viewW < 640 ? viewW * 0.35 : viewW * 0.32;
+        const targetCamX = carX - anchorX + lookAhead;
         const targetCamY = carY - viewH * 0.56;
-        camX += (targetCamX - camX) * Math.min(1, dt * 8);
-        camY += (targetCamY - camY) * Math.min(1, dt * 5.5);
+        camX += (targetCamX - camX) * Math.min(1, dt * 11);
+        const minCarScreenX = Math.max(76, viewW * 0.21);
+        camX = Math.min(camX, carX - minCarScreenX);
+        camY += (targetCamY - camY) * Math.min(1, dt * 6);
 
         const rpmVal = wantGas ? Math.min(1.2, Math.abs(carVx) / 480 + 0.25) : 0.08;
         sound.updateEngine(rpmVal, isBoosting, fuel > 0);
@@ -1307,5 +1322,11 @@ export const ClimbCanvas: React.FC<ClimbCanvasProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <canvas ref={canvasRef} className="w-full h-full block select-none" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      onContextMenu={(e) => e.preventDefault()}
+      className="w-full h-full block select-none touch-none"
+    />
+  );
 };

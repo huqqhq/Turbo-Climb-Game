@@ -271,7 +271,10 @@ export default function App() {
   }
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0B1220] text-slate-100">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="relative w-screen h-screen overflow-hidden bg-[#0B1220] text-slate-100 select-none"
+    >
       {/* Locked 60-120fps Physics Terrain Canvas */}
       <div className="absolute inset-0 z-0">
         <ClimbCanvas
@@ -629,11 +632,17 @@ export default function App() {
           {/* Bottom-Left Brake Pedal + Speedometer */}
           <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 flex items-end gap-3">
             <button
-              onPointerDown={() => setControl('brake', true)}
+              type="button"
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                setControl('brake', true);
+              }}
               onPointerUp={() => setControl('brake', false)}
-              onPointerLeave={() => setControl('brake', false)}
               onPointerCancel={() => setControl('brake', false)}
-              className="w-24 sm:w-28 h-20 rounded-2xl bg-slate-950/88 border-2 border-rose-500/60 active:bg-rose-900/70 active:scale-95 text-rose-300 font-display font-bold flex flex-col items-center justify-center shadow-xl cursor-pointer transition-transform"
+              onLostPointerCapture={() => setControl('brake', false)}
+              className="w-24 sm:w-28 h-20 rounded-2xl bg-slate-950/88 border-2 border-rose-500/60 active:bg-rose-900/70 active:scale-95 text-rose-300 font-display font-bold flex flex-col items-center justify-center shadow-xl cursor-pointer transition-transform select-none touch-none"
             >
               <span className="text-sm sm:text-base tracking-wider">BRAKE</span>
               <span className="text-[10px] font-sans font-normal text-slate-400 mt-0.5">
@@ -654,11 +663,17 @@ export default function App() {
           {/* Bottom-Right Nitro + Gas Pedal */}
           <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-20 flex items-end gap-2.5">
             <button
-              onPointerDown={() => setControl('nitro', true)}
+              type="button"
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                setControl('nitro', true);
+              }}
               onPointerUp={() => setControl('nitro', false)}
-              onPointerLeave={() => setControl('nitro', false)}
               onPointerCancel={() => setControl('nitro', false)}
-              className="w-20 sm:w-24 h-16 rounded-2xl bg-cyan-500/20 border-2 border-cyan-400/70 active:bg-cyan-400 active:text-slate-950 text-cyan-200 font-display font-bold flex flex-col items-center justify-center shadow-xl cursor-pointer transition-transform"
+              onLostPointerCapture={() => setControl('nitro', false)}
+              className="w-20 sm:w-24 h-16 rounded-2xl bg-cyan-500/20 border-2 border-cyan-400/70 active:bg-cyan-400 active:text-slate-950 text-cyan-200 font-display font-bold flex flex-col items-center justify-center shadow-xl cursor-pointer transition-transform select-none touch-none"
             >
               <div className="flex items-center gap-1 text-xs sm:text-sm">
                 <Zap className="w-3.5 h-3.5" />
@@ -668,11 +683,17 @@ export default function App() {
             </button>
 
             <button
-              onPointerDown={() => setControl('gas', true)}
+              type="button"
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                setControl('gas', true);
+              }}
               onPointerUp={() => setControl('gas', false)}
-              onPointerLeave={() => setControl('gas', false)}
               onPointerCancel={() => setControl('gas', false)}
-              className="w-24 sm:w-32 h-20 rounded-2xl bg-amber-400/95 border-2 border-amber-200 active:bg-amber-300 active:scale-95 text-slate-950 font-display font-bold flex flex-col items-center justify-center shadow-xl cursor-pointer transition-transform"
+              onLostPointerCapture={() => setControl('gas', false)}
+              className="w-24 sm:w-32 h-20 rounded-2xl bg-amber-400/95 border-2 border-amber-200 active:bg-amber-300 active:scale-95 text-slate-950 font-display font-bold flex flex-col items-center justify-center shadow-xl cursor-pointer transition-transform select-none touch-none"
             >
               <span className="text-sm sm:text-base tracking-wider">GAS</span>
               <span className="text-[10px] font-sans font-semibold text-slate-800 mt-0.5">
