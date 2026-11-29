@@ -1,0 +1,6 @@
+{
+  "name": "Vani Studio",
+  "description": "Upload any portrait photo, type dialogue in Hindi, Hinglish, or English, and animate the face to speak with natural lip-sync and facial expressions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
