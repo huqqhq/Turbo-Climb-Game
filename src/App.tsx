@@ -70,15 +70,21 @@ export default function App() {
   });
 
   const [pathname, setPathname] = useState<string>(() => window.location.pathname);
-  const isOwnerRoute = pathname === '/owner' || pathname === '/admin';
+  const [search, setSearch] = useState<string>(() => window.location.search);
+  const isOwnerRoute =
+    pathname === '/owner' || pathname === '/admin' || search.includes('owner=1');
 
   const navigateTo = useCallback((nextPath: string) => {
     window.history.pushState({}, '', nextPath);
-    setPathname(nextPath);
+    setPathname(window.location.pathname);
+    setSearch(window.location.search);
   }, []);
 
   useEffect(() => {
-    const onPopState = () => setPathname(window.location.pathname);
+    const onPopState = () => {
+      setPathname(window.location.pathname);
+      setSearch(window.location.search);
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -93,6 +99,10 @@ export default function App() {
     gas: false,
     brake: false,
     nitro: false,
+  });
+  const logoTapRef = useRef<{ count: number; lastAt: number }>({
+    count: 0,
+    lastAt: 0,
   });
 
   useEffect(() => {
@@ -186,11 +196,15 @@ export default function App() {
           e.preventDefault();
           startDrive();
         }
+      } else if (e.shiftKey && e.code === 'KeyO' && phase !== 'playing') {
+        e.preventDefault();
+        sound.stopEngine();
+        navigateTo('/owner');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOwnerRoute, phase, handlePauseToggle, startDrive]);
+  }, [isOwnerRoute, phase, handlePauseToggle, startDrive, navigateTo]);
 
   const toggleMute = () => {
     setSave((prev) => {
@@ -300,7 +314,23 @@ export default function App() {
       <header className="relative z-20 flex items-center justify-between px-4 sm:px-6 pt-3 pb-2">
         {/* Zone 1: Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/25">
+          <div
+            onClick={() => {
+              const now = Date.now();
+              if (now - logoTapRef.current.lastAt < 1200) {
+                logoTapRef.current.count += 1;
+              } else {
+                logoTapRef.current.count = 1;
+              }
+              logoTapRef.current.lastAt = now;
+              if (logoTapRef.current.count >= 3) {
+                logoTapRef.current.count = 0;
+                sound.stopEngine();
+                navigateTo('/owner');
+              }
+            }}
+            className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/25"
+          >
             <Gauge className="w-5 h-5" />
           </div>
           <div>
@@ -630,7 +660,7 @@ export default function App() {
           )}
 
           {/* Bottom-Left Brake Pedal + Speedometer */}
-          <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 flex items-end gap-3">
+          <div className="absolute bottom-16 left-4 sm:bottom-16 sm:left-6 z-20 flex items-end gap-3">
             <button
               type="button"
               onContextMenu={(e) => e.preventDefault()}
@@ -661,7 +691,7 @@ export default function App() {
           </div>
 
           {/* Bottom-Right Nitro + Gas Pedal */}
-          <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-20 flex items-end gap-2.5">
+          <div className="absolute bottom-16 right-4 sm:bottom-16 sm:right-6 z-20 flex items-end gap-2.5">
             <button
               type="button"
               onContextMenu={(e) => e.preventDefault()}
